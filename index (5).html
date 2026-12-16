@@ -1,0 +1,508 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Sigma_Trees Chess</title>
+<style>
+:root{--bg:#06110a;--panel:#020703;--ink:#eafff2;--n:#2e8b57;--l:#3f7a5a;--d:#0f2e1d;--me:#fff}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px system-ui,sans-serif;display:flex;flex-wrap:wrap;gap:20px;justify-content:center;padding:16px}
+h1{width:100%;text-align:center;margin:0;text-shadow:0 0 8px var(--n),0 0 24px var(--n)}
+.box{background:var(--panel);padding:14px;border:2px solid var(--n);box-shadow:0 0 16px var(--n);border-radius:24px;width:min(300px,100%);box-sizing:border-box}
+button,input,select{font:inherit;padding:8px 14px;margin:4px 0;border-radius:30px;border:2px solid var(--n);background:#000;color:var(--ink)}
+button{cursor:pointer}button:hover{box-shadow:0 0 12px var(--n)}
+#board{display:grid;grid-template-columns:repeat(8,1fr);width:min(92vw,520px);aspect-ratio:1;align-self:start;border:3px solid var(--n);box-shadow:0 0 28px var(--n)}
+.sq{background:var(--l);border:0;padding:0;margin:0;border-radius:0;font-size:min(9vw,50px);line-height:1;aspect-ratio:1;min-width:0;color:#000;text-shadow:0 0 6px #fff}
+.sq:hover{box-shadow:none}
+.dk{background:var(--d)}
+.w{color:#fff;text-shadow:0 0 8px #6ff}
+.mine{color:var(--me);text-shadow:0 0 4px #000,0 0 10px var(--me)}
+.sel{outline:4px solid #fff;outline-offset:-4px}
+#board{touch-action:none;user-select:none}
+.pc{display:block;width:100%;height:100%;pointer-events:none}
+.mine .pc{filter:drop-shadow(0 0 2px var(--me)) drop-shadow(0 0 5px var(--me))}
+.can{box-shadow:inset 0 0 12px 4px var(--n)}
+.flash{animation:f .6s}
+@keyframes f{from{box-shadow:inset 0 0 30px 12px var(--n)}}
+.dot{width:42px;height:42px;padding:0;margin:4px;border:3px solid #fff;border-radius:50%}
+.bit{position:fixed;top:-12px;width:9px;height:14px;pointer-events:none}
+[hidden]{display:none!important}
+li{margin:4px 0}
+</style>
+</head>
+<body>
+<h1>♞ Sigma_Trees Chess</h1>
+<div id="board"></div>
+<div class="box">
+  <p id="status">White to move</p>
+  <p id="clock"></p><p id="cap"></p>
+  <label>Bot <select id="bot"><option value="">Off</option><option value="easy">Easy</option><option value="medium">Medium</option></select></label>
+  <label>Timer <select id="mins"><option value="0">None</option><option value="1">1 min</option><option value="5">5 min</option><option value="10">10 min</option></select></label>
+  <p>Replay <input type="range" id="replay" min="0"></p><p id="moves" style="max-height:80px;overflow:auto"></p>
+  <label>Theme <select id="theme"><option value="#3f7a5a,#0f2e1d,#2e8b57">Emerald neon</option><option value="#ebecd0,#739552,#2e8b57">Tournament green</option><option value="#4668a8,#0d1b3d,#2563eb">Blue neon</option><option value="#79519f,#24103a,#9333ea">Purple neon</option><option value="#247f8c,#3b0f52,#00f0ff">Cyber</option><option value="#5d7891,#14283d,#7dd3fc">Sci-fi</option><option value="#2f8f46,#8f1d2c,#ff3355">Red and green</option><option value="#a65a2e,#33100a,#ff6a00">Lava</option><option value="#b85c93,#4a1d52,#ff6ad5">Candy</option><option value="#9c8540,#2e2508,#ffd23f">Gold</option><option value="#a9dce8,#2a6f97,#48cae4">Ice</option><option value="#8a9a2a,#1d2405,#b6ff00">Toxic</option><option value="#5a4b8a,#0b0820,#ff2bd6">Galaxy</option></select></label>
+  <p>Your piece color (only you see it)<br><button class="dot" data-c="#ff1744" style="background:#ff1744" aria-label="Neon red"></button><button class="dot" data-c="#2e8b57" style="background:#2e8b57" aria-label="Green"></button><button class="dot" data-c="#2563eb" style="background:#2563eb" aria-label="Blue"></button><button class="dot" data-c="#9333ea" style="background:#9333ea" aria-label="Purple"></button></p>
+  <label>Move sound <select id="sound"></select></label><br>
+  <label><input type="checkbox" id="hints"> Show move hints</label><br>
+  <label><input type="checkbox" id="pre"> Premove (online games)</label><br>
+  <label>Pawn becomes <select id="promo"><option value="q">Queen</option><option value="r">Rook</option><option value="b">Bishop</option><option value="n">Knight</option></select></label>
+  <button id="practice">New practice game</button> <button id="pgbtn">Playground</button>
+  <div id="pg" hidden>
+    <select id="piece"></select> <button id="clear">Clear</button> <button id="normal">Normal setup</button>
+    <button id="play">Play this board</button> <button id="pgsend">Send as duel</button> <button id="save">Save board</button> <select id="saved"></select>
+    <p id="pgmsg">Tap to place, drag to move. You are White in a custom duel. Type their name in the duel box.</p>
+  </div>
+  <div id="login">
+    <h3>Log in to play others</h3>
+    <input id="name" placeholder="Name (not your real one)" maxlength="16">
+    <input id="pass" type="password" placeholder="Password (6+ letters)">
+    <button id="in">Log in</button> <button id="up">Make account</button>
+    <p id="msg"></p>
+  </div>
+  <div id="lobby" hidden>
+    <p>Hi <b id="me"></b> <button id="out">Log out</button></p>
+    <button id="create">Start an online game</button> <button id="resign">Resign</button>
+    <h3>Duel a player</h3><input id="foe" placeholder="Their username" maxlength="16"> <button id="send">Send duel</button><p id="dmsg"></p><ul id="invites"></ul>
+    <div id="emotes"></div><p id="emote"></p><button id="rematch" hidden>Rematch</button>
+    <h3>Leaderboard</h3><ol id="leaders"></ol><h3>Games</h3><ul id="games"></ul>
+    <div id="admin" hidden><h3>Admin: players</h3><ul id="users"></ul><h3>Match history</h3><ul id="history"></ul></div>
+  </div>
+</div>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/chess.js/0.10.3/chess.min.js"></script>
+<script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-auth-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-database-compat.js"></script>
+<script>
+// PASTE YOUR FIREBASE SETTINGS HERE
+const config = {
+  apiKey: "AIzaSyC4UFg-GxCOYNoykzU4dttv7caAvcVQoxI",
+  authDomain: "sigma-treess-chess.firebaseapp.com",
+  databaseURL: "https://sigma-treess-chess-default-rtdb.firebaseio.com/",
+  projectId: "sigma-treess-chess",
+  appId: "1:215759951911:web:60258e6618388187e1d602"
+};
+
+const $ = id => document.getElementById(id);
+const DOMAIN = "@chess.example.com";
+const ICON = {p:"♟",n:"♞",b:"♝",r:"♜",q:"♛",k:"♚"};
+let chess = new Chess(), sel = null, game = null, gameId = null, user = null, db, auth, banned = {}, ac;
+// name: [noise filter, noise volume, tone shape, start pitch, end pitch, tone volume, seconds]
+const SOUNDS = {
+  "Wood clack":[950,2,"sine",200,120,0,.08],
+  "Cream chocolate":[600,1.2,"sine",190,110,.5,.09],
+  "Deep thock":[300,2,"sine",130,60,.7,.12],
+  "Clicky keys":[3500,1.5,"square",1800,900,.08,.04],
+  "Glass tap":[5000,.3,"sine",1600,1500,.3,.25],
+  "Bubble pop":[800,0,"sine",300,900,.5,.09],
+  "Arcade":[1000,0,"square",660,990,.15,.1],
+  "Drum":[180,2,"triangle",160,40,.9,.2]
+};
+function beep(){
+  const pick = $("sound").value;
+  if(pick === "mine") return new Audio("move.mp3").play().catch(() => { $("status").textContent = "Upload move.mp3 next to index.html first."; });
+  ac = ac || new AudioContext(); ac.resume();
+  const [hz, nv, shape, a, b, tv, sec] = SOUNDS[pick] || SOUNDS["Wood clack"];
+  const hit = delay => {
+    const t = ac.currentTime + delay, len = Math.floor(ac.sampleRate*sec), buf = ac.createBuffer(1, len, ac.sampleRate), d = buf.getChannelData(0);
+    for(let i = 0; i < len; i++) d[i] = (Math.random()*2-1) * Math.exp(-i/(len/9));
+    const src = ac.createBufferSource(), f = ac.createBiquadFilter(), ng = ac.createGain();
+    src.buffer = buf; f.type = "bandpass"; f.frequency.value = hz; ng.gain.value = nv;
+    src.connect(f); f.connect(ng); ng.connect(ac.destination); src.start(t);
+    const o = ac.createOscillator(), g = ac.createGain();
+    o.type = shape; o.frequency.setValueAtTime(a, t); o.frequency.exponentialRampToValueAtTime(b, t+sec);
+    g.gain.setValueAtTime(tv || .0001, t); g.gain.exponentialRampToValueAtTime(.0001, t+sec);
+    o.connect(g); g.connect(ac.destination); o.start(t); o.stop(t+sec);
+  };
+  hit(0);
+  if(chess.history({verbose:true}).pop()?.captured) hit(.07);
+}
+function confetti(){
+  for(let i = 0; i < 150; i++){
+    const c = document.createElement("i"); c.className = "bit";
+    c.style.left = Math.random()*100 + "vw"; c.style.background = `hsl(${Math.random()*360} 100% 55%)`;
+    document.body.appendChild(c);
+    c.animate([{transform:"none"},{transform:`translate(${Math.random()*200-100}px,105vh) rotate(900deg)`}],{duration:2000+Math.random()*2000,easing:"ease-in"}).onfinish = () => c.remove();
+  }
+}
+function fx(){ beep(); if(chess.in_checkmate()) confetti(); }
+
+// blocked words are scrambled (ROT13) so they aren't readable here
+const BAD = "shpx fuvg ovgpu phag qvpx cbea frk anmv avtt snt fyhg juber encr uvgyre cravf nqzva zbqrengbe".split(" ")
+  .map(w => w.replace(/[a-z]/g, c => String.fromCharCode((c.charCodeAt(0) - 84) % 26 + 97)));
+function badName(n){
+  const s = n.toLowerCase().replace(/[013457]/g, c => ({0:"o",1:"i",3:"e",4:"a",5:"s",7:"t"}[c])).replace(/_/g,"");
+  return n.toLowerCase() === "sigma_trees" || BAD.some(w => s.includes(w));
+}
+
+function myColor(){ return !game ? null : game.w === user.uid ? "w" : game.b === user.uid ? "b" : null; }
+
+function draw(){
+  const flip = game && user && myColor() === "b";
+  $("board").textContent = "";
+  const last = chess.history({verbose:true}).pop(), mine = game ? myColor() : "w";
+  const targets = sel && $("hints").checked ? chess.moves({square:sel, verbose:true}).map(m => m.to) : [];
+  for(let i = 0; i < 64; i++){
+    const j = flip ? 63 - i : i;
+    const sq = "abcdefgh"[j % 8] + (8 - Math.floor(j / 8));
+    const p = chess.get(sq), b = document.createElement("button");
+    b.className = "sq" + ((Math.floor(j/8) + j) % 2 ? " dk" : "") + (p && p.color === "w" ? " w" : "") + (sq === sel || (pre && (sq === pre.from || sq === pre.to)) ? " sel" : "") + (p && p.color === mine && document.documentElement.style.getPropertyValue("--me") ? " mine" : "") + (last && last.to === sq ? " flash" : "") + (targets.includes(sq) ? " can" : "");
+    if(p){
+      const img = document.createElement("img");
+      img.className = "pc"; img.alt = "";
+      img.onerror = () => img.replaceWith(ICON[p.type] + "\uFE0E");
+      img.src = "https://chessboardjs.com/img/chesspieces/wikipedia/" + p.color + p.type.toUpperCase() + ".png";
+      b.appendChild(img);
+    }
+    b.setAttribute("aria-label", sq + (p ? " " + p.color + p.type : ""));
+    b.dataset.sq = sq; b.onclick = () => tap(sq);
+    $("board").appendChild(b);
+  }
+  if(build){ $("status").textContent = "Playground: build any board"; return; }
+  const side = chess.turn() === "w" ? "White" : "Black";
+  let s = side + " to move" + (chess.in_check() ? " (check!)" : "");
+  if(chess.in_checkmate()) s = "Checkmate! " + (side === "White" ? "Black" : "White") + " wins";
+  else if(chess.game_over()) s = "Draw";
+  if(game){
+    s = game.wn + " vs " + (game.bn || "waiting...") + ". " + (game.result || s);
+    if(myColor()) s += " You are " + (myColor() === "w" ? "White." : "Black.");
+  }
+  $("status").textContent = s;
+}
+
+let dragFrom = null, build = false, pre = null, duel = null;
+$("board").onpointerdown = e => { dragFrom = e.target.dataset.sq; };
+$("board").onpointerup = e => {
+  const to = document.elementFromPoint(e.clientX, e.clientY)?.dataset.sq, from = dragFrom;
+  dragFrom = null;
+  if(build && from && to && from !== to){
+    const p = chess.remove(from);
+    if(p){ chess.remove(to); chess.put(p, to); }
+    draw();
+  } else if(from && to && from !== to){ sel = null; tap(from); tap(to); }
+};
+
+function tap(sq){
+  if(build){
+    const v = $("piece").value;
+    chess.remove(sq);
+    if(v && !chess.put({color:v[0], type:v[1]}, sq)) $("pgmsg").textContent = "Each side can only have one king.";
+    return draw();
+  }
+  if(game && !game.result && !chess.game_over()){
+    const why = !myColor() ? "You are only watching this game." : !game.b ? "Waiting for another player to join." : chess.turn() !== myColor() ? "Wait for your turn." : "";
+    if(why === "Wait for your turn." && $("pre").checked){
+      const p = chess.get(sq); pre = null;
+      if(p && p.color === myColor()) sel = sq;
+      else if(sel){ pre = {from:sel, to:sq}; sel = null; }
+      return draw();
+    }
+    if(why){ $("status").textContent = why + " Press New practice game to play on your own."; return; }
+  }
+  if(chess.game_over() || (game && (game.result || !game.b || chess.turn() !== myColor()))) return;
+  if(sel && chess.move({from:sel, to:sq, promotion:$("promo").value})){
+    sel = null; fx();
+    if(game){
+      const data = {pgn:chess.pgn()};
+      if(chess.game_over()){
+        data.result = chess.in_checkmate() ? (chess.turn() === "w" ? game.bn : game.wn) + " wins (checkmate)" : "Draw";
+        data.ended = firebase.database.ServerValue.TIMESTAMP;
+      }
+      db.ref("games/" + gameId).update(data).catch(e => alert(e.message));
+    }
+  } else {
+    const p = chess.get(sq);
+    sel = p && p.color === chess.turn() ? sq : null;
+  }
+  draw();
+}
+
+function leave(){
+  if(gameId) db.ref("games/" + gameId).off();
+  game = gameId = sel = pre = null; build = false; $("pg").hidden = true; chess = new Chess(); draw();
+}
+
+function watch(id){
+  leave(); gameId = id;
+  let first = true;
+  db.ref("games/" + id).on("value", snap => {
+    const before = chess.fen();
+    game = snap.val(); sel = null; chess = new Chess();
+    if(game && game.pgn) chess.load_pgn(game.pgn);
+    else if(game && game.fen) chess.load(game.fen);
+    draw();
+    if(!first && chess.fen() !== before) fx();
+    first = false;
+    if(pre && game && !game.result && chess.turn() === myColor()){
+      const m = pre; pre = null;
+      setTimeout(() => {
+        if(gameId === id && chess.moves({square:m.from, verbose:true}).some(x => x.to === m.to)){ sel = m.from; tap(m.to); }
+        else draw();
+      }, 200);
+    }
+  });
+}
+
+function item(list, text, label, fn){
+  const li = document.createElement("li"), b = document.createElement("button");
+  li.textContent = text + " "; b.textContent = label; b.onclick = fn;
+  li.appendChild(b); $(list).appendChild(li);
+  return li;
+}
+
+$("practice").onclick = leave;
+$("piece").add(new Option("Eraser", ""));
+for(const [c,cn] of [["w","White"],["b","Black"]])
+  for(const [t,tn] of [["q","queen"],["n","knight"],["r","rook"],["b","bishop"],["p","pawn"],["k","king"]])
+    $("piece").add(new Option(cn + " " + tn, c + t));
+$("piece").value = "wq";
+function setup(){
+  const rows = chess.fen().split(" ")[0], ends = rows.split("/");
+  let why = "";
+  if(rows.split("K").length !== 2 || rows.split("k").length !== 2) why = "Each side needs exactly one king.";
+  else if(/p/i.test(ends[0] + ends[7])) why = "Pawns can't go on the top or bottom row.";
+  else if(new Chess(rows + " b - - 0 1").in_check()) why = "Black's king can't start in check.";
+  $("pgmsg").textContent = why;
+  return why ? null : rows + " w - - 0 1";
+}
+$("pgbtn").onclick = () => { leave(); build = true; $("pg").hidden = false; draw(); };
+$("clear").onclick = () => { chess.clear(); draw(); };
+$("normal").onclick = () => { chess = new Chess(); draw(); };
+$("play").onclick = () => { const f = setup(); if(f){ leave(); chess = new Chess(f); draw(); } };
+$("pgsend").onclick = () => {
+  const f = setup(); if(!f) return;
+  if(!duel || !user) return $("pgmsg").textContent = "Log in first.";
+  duel(f).then(() => $("pgmsg").textContent = $("dmsg").textContent);
+};
+$("theme").onchange = e => {
+  const [l,d,n] = e.target.value.split(",");
+  document.documentElement.style.setProperty("--n", n);
+  document.documentElement.style.setProperty("--l", l);
+  document.documentElement.style.setProperty("--d", d);
+};
+
+document.querySelectorAll(".dot").forEach(b => b.onclick = () => { document.documentElement.style.setProperty("--me", b.dataset.c); draw(); });
+$("hints").onchange = draw;
+for(const n in SOUNDS) $("sound").add(new Option(n, n));
+$("sound").add(new Option("My own sound", "mine"));
+try{ $("sound").value = localStorage.getItem("sound") || "Wood clack"; }catch(e){}
+$("sound").onchange = () => { try{ localStorage.setItem("sound", $("sound").value); }catch(e){} beep(); };
+
+if(config.databaseURL === "PASTE"){
+  $("msg").textContent = "Online play is off until the Firebase settings are added. Practice works now.";
+  $("in").disabled = $("up").disabled = true;
+} else {
+  firebase.initializeApp(config);
+  auth = firebase.auth(); db = firebase.database();
+
+  async function sign(make){
+    const n = $("name").value.trim(), pw = $("pass").value;
+    if(!/^\w{3,16}$/.test(n)) return $("msg").textContent = "Use 3-16 letters, numbers or _";
+    if(make && badName(n)) return $("msg").textContent = "That name isn't allowed. Pick another.";
+    try{
+      const email = n.toLowerCase() + DOMAIN;
+      const r = make ? await auth.createUserWithEmailAndPassword(email, pw) : await auth.signInWithEmailAndPassword(email, pw);
+      await db.ref("users/" + r.user.uid).set({name:n});
+      $("pass").value = ""; $("msg").textContent = "";
+    }catch(e){ $("msg").textContent = make ? "Couldn't make it. Name may be taken or password too short." : "Wrong name or password."; }
+  }
+  $("in").onclick = () => sign(false);
+  $("up").onclick = () => sign(true);
+  $("out").onclick = () => auth.signOut();
+
+  $("create").onclick = () => {
+    const ref = db.ref("games").push();
+    ref.set({w:user.uid, wn:user.name, time:firebase.database.ServerValue.TIMESTAMP}).then(() => watch(ref.key)).catch(() => alert("You can't start games."));
+  };
+  $("resign").onclick = () => {
+    if(game && game.b && !game.result && myColor())
+      db.ref("games/" + gameId + "/result").set((myColor() === "w" ? game.bn : game.wn) + " wins (resign)")
+        .then(() => db.ref("games/" + gameId + "/ended").set(firebase.database.ServerValue.TIMESTAMP));
+  };
+
+  duel = async fen => {
+    const foe = $("foe").value.trim().toLowerCase();
+    const all = (await db.ref("users").once("value")).val() || {};
+    if(foe === user.name || !Object.values(all).some(p => p.name.toLowerCase() === foe)) return $("dmsg").textContent = "No other player has that name.";
+    const ref = db.ref("games").push();
+    try{
+      await db.ref("invites/" + foe + "/" + user.uid).set({from:user.name, game:ref.key, ...(fen && {fen})});
+      $("dmsg").textContent = "Duel sent. Waiting for them to accept.";
+      ref.on("value", s => { if(s.exists()){ ref.off(); $("dmsg").textContent = "Duel accepted!"; watch(ref.key); } });
+    }catch(e){ $("dmsg").textContent = "Couldn't send the duel."; }
+  };
+
+  $("send").onclick = () => duel();
+
+  auth.onAuthStateChanged(u => {
+    db.ref("games").off(); db.ref("users").off(); db.ref("banned").off(); if(user) db.ref("invites/" + user.name).off(); $("invites").textContent = ""; leave();
+    $("login").hidden = !!u; $("lobby").hidden = !u;
+    if(!u){ user = null; return; }
+    const name = u.email.split("@")[0], isAdmin = u.email === "sigma_trees" + DOMAIN;
+    user = {uid:u.uid, name};
+    $("me").textContent = name + (isAdmin ? " (admin)" : "");
+    $("admin").hidden = !isAdmin;
+
+    db.ref("invites/" + name).on("value", snap => {
+      $("invites").textContent = "";
+      Object.entries(snap.val() || {}).forEach(([from,v]) => {
+        item("invites", v.from + (v.fen ? " wants a custom duel (you are Black)" : " wants to duel"), "Accept", async () => {
+          await db.ref("games/" + v.game).set({w:from, wn:v.from, b:u.uid, bn:name, time:firebase.database.ServerValue.TIMESTAMP, ...(v.fen && {fen:v.fen})});
+          await db.ref("invites/" + name + "/" + from).remove();
+          watch(v.game);
+        });
+      });
+    });
+
+    db.ref("games").limitToLast(30).on("value", snap => {
+      $("games").textContent = "";
+      Object.entries(snap.val() || {}).reverse().forEach(([id,g]) => {
+        const mine = g.w === u.uid || g.b === u.uid;
+        const li = item("games", g.wn + " vs " + (g.bn || "open"), mine ? "Open" : g.b ? "Watch" : "Duel", async () => {
+          if(!mine && !g.b) await db.ref("games/" + id).update({b:u.uid, bn:name}).catch(() => alert("Can't join that game."));
+          watch(id);
+        });
+        if(isAdmin){
+          const x = document.createElement("button"); x.textContent = "Delete";
+          x.onclick = () => db.ref("games/" + id).remove(); li.appendChild(x);
+        }
+      });
+    });
+
+    if(isAdmin){
+      db.ref("games").on("value", snap => {
+        $("history").textContent = "";
+        Object.values(snap.val() || {}).reverse().forEach(g => {
+          const li = document.createElement("li");
+          li.textContent = `${g.wn} vs ${g.bn || "nobody yet"}, ${g.time ? new Date(g.time).toLocaleString() : "no time saved"}, ${g.result || "not finished"}`;
+          $("history").appendChild(li);
+        });
+      });
+      let players = {};
+      const list = () => {
+        $("users").textContent = "";
+        Object.entries(players).forEach(([id,p]) => {
+          if(id !== u.uid) item("users", p.name, banned[id] ? "Unban" : "Ban", () => db.ref("banned/" + id).set(banned[id] ? null : true));
+        });
+      };
+      db.ref("users").on("value", s => { players = s.val() || {}; list(); });
+      db.ref("banned").on("value", s => { banned = s.val() || {}; list(); });
+    }
+  });
+}
+draw();
+</script>
+<script>
+let view = null, offset = 0, thinking = false;
+const baseDraw = draw, baseTap = tap;
+const stamp = () => firebase.database.ServerValue.TIMESTAMP;
+const botOn = () => !game && !build && $("bot").value;
+function left(c){
+  const running = game.last && !game.result && !chess.game_over() && chess.turn() === c;
+  return (game[c+"t"] ?? game.mins*60000) - (running ? Date.now() + offset - game.last : 0);
+}
+function clock(){
+  if(!game || !game.mins) return $("clock").textContent = "";
+  const f = c => { const n = Math.max(0, Math.ceil(left(c)/1000)); return Math.floor(n/60) + ":" + String(n%60).padStart(2,"0"); };
+  $("clock").textContent = "White " + f("w") + "  |  Black " + f("b");
+  const c = chess.turn();
+  if(myColor() && !game.result && left(c) <= 0)
+    db.ref("games/" + gameId).update({result:(c === "w" ? game.bn : game.wn) + " wins (time)", ended:stamp()});
+}
+setInterval(clock, 500);
+function score(){
+  const v = {p:1,n:3,b:3,r:5,q:9,k:0};
+  return [...chess.fen().split(" ")[0]].reduce((t,ch) => t + (v[ch.toLowerCase()] || 0) * (ch in v ? 1 : -1), 0);
+}
+function botMove(){
+  thinking = false;
+  if(!botOn() || chess.turn() !== "b" || chess.game_over()) return;
+  const moves = chess.moves({verbose:true}).map(m => {
+    let n = Math.random();
+    if($("bot").value === "medium"){
+      chess.move(m);
+      if(chess.in_checkmate()) n += 999;
+      else n += Math.min(...chess.moves({verbose:true}).map(o => { chess.move(o); const x = chess.in_checkmate() ? -999 : score(); chess.undo(); return x; }), 99);
+      chess.undo();
+    }
+    return {m, n};
+  }).sort((a,b) => b.n - a.n);
+  chess.move(moves[0].m); fx(); draw();
+}
+draw = function(){
+  const h = chess.history({verbose:true});
+  if(view !== null && view >= h.length) view = null;
+  if(view === null) baseDraw();
+  else {
+    const real = chess, past = new Chess(chess.header().FEN);
+    h.slice(0, view).forEach(m => past.move(m));
+    chess = past; sel = null; baseDraw(); chess = real;
+  }
+  $("replay").max = h.length; $("replay").value = view ?? h.length;
+  $("moves").textContent = chess.history().join(" ");
+  const taken = c => h.filter(m => m.captured && m.color === c).map(m => ICON[m.captured]).join("");
+  $("cap").textContent = "White took: " + taken("w") + "  Black took: " + taken("b");
+  $("emote").textContent = game?.emote || "";
+  $("emotes").hidden = !(game && myColor());
+  $("rematch").hidden = !(game?.result && myColor());
+  clock();
+  if(game && user && game.w === user.uid && game.mins == null && !game.pgn){
+    const id = gameId;
+    setTimeout(() => db.ref("games/" + id + "/mins").set(+$("mins").value));
+  }
+  if(botOn() && chess.turn() === "b" && !chess.game_over() && !thinking){ thinking = true; setTimeout(botMove, 500); }
+};
+tap = function(sq){
+  if(view !== null){ view = null; return draw(); }
+  if(botOn() && chess.turn() === "b") return;
+  const n = chess.history().length, c = chess.turn(), id = gameId;
+  const time = game?.mins ? left(c) : null;
+  if(time !== null && time <= 0) return;
+  baseTap(sq);
+  if(time !== null && id && chess.history().length > n) db.ref("games/" + id).update({[c+"t"]:time, last:stamp()});
+};
+$("replay").oninput = e => { view = +e.target.value; draw(); };
+$("bot").onchange = () => { view = null; leave(); };
+["Good game!","Nice move!","Oops!","Hurry up please"].forEach(t => {
+  const b = document.createElement("button"); b.textContent = t;
+  b.onclick = () => db.ref("games/" + gameId + "/emote").set(user.name + ": " + t);
+  $("emotes").appendChild(b);
+});
+$("rematch").onclick = () => { $("foe").value = myColor() === "w" ? game.bn : game.wn; duel(game.fen); };
+let boards = {};
+try{ boards = JSON.parse(localStorage.getItem("boards")) || {}; }catch(e){}
+function listBoards(){
+  $("saved").textContent = ""; $("saved").add(new Option("Load saved...", ""));
+  Object.keys(boards).forEach(k => $("saved").add(new Option(k, k)));
+}
+$("save").onclick = () => {
+  boards["Board " + (Object.keys(boards).length + 1)] = chess.fen(); listBoards();
+  try{ localStorage.setItem("boards", JSON.stringify(boards)); }catch(e){}
+  $("pgmsg").textContent = "Board saved.";
+};
+$("saved").onchange = e => { if(boards[e.target.value]){ chess.load(boards[e.target.value]); draw(); } };
+listBoards();
+if(db){
+  db.ref(".info/serverTimeOffset").on("value", s => offset = s.val() || 0);
+  auth.onAuthStateChanged(u => {
+    if(u) db.ref("games").on("value", snap => {
+      const p = {};
+      Object.values(snap.val() || {}).forEach(g => {
+        if(!g.result || !g.bn) return;
+        [g.wn, g.bn].forEach(n => {
+          p[n] = p[n] || {w:0, l:0};
+          if(g.result.startsWith(n + " wins")) p[n].w++; else if(g.result !== "Draw") p[n].l++;
+        });
+      });
+      $("leaders").textContent = "";
+      const rate = x => 1000 + 20*x.w - 15*x.l;
+      Object.entries(p).sort((a,b) => rate(b[1]) - rate(a[1])).slice(0,10).forEach(([n,x]) => {
+        const li = document.createElement("li");
+        li.textContent = (x.w >= 10 ? "♛ " : x.w >= 1 ? "♞ " : "♟ ") + n + ": " + rate(x) + " (" + x.w + " wins, " + x.l + " losses)";
+        $("leaders").appendChild(li);
+      });
+    });
+  });
+}
+draw();
+</script>
+</body>
+</html>
